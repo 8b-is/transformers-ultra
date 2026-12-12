@@ -1,7 +1,9 @@
 from .device import DEVICE, DTYPE, MASTER, pick_device, probe_mps, sanitize_env
 from .quant import (
-    LitanyWireFrameV2, trits_to_byte, byte_to_trits,
-    pack_tensor_ternary, unpack_tensor_ternary, verify_all_trit_combos,
+    LitanyWireFrameV2, LitanyWireFrameV3,
+    trits_to_byte, byte_to_trits,
+    pack_tensor_ternary, unpack_tensor_ternary,
+    verify_all_trit_combos, verify_all_trit_combos_v3,
 )
 from .pq import (
     PQEngram, MULTI_LANG_ENGRAMS, engram_to_pq_packed,
@@ -9,27 +11,63 @@ from .pq import (
     CORDIC_ATAN_TABLE,
 )
 from .model import (
-    TernaryLinearSTE, TernaryLinearSTEFunc, EVONTernaryMoERouter,
-    TernaryMoEBlock, MiniMaxTernaryBlock, master_parameters,
+    TernaryLinearSTE, TernaryLinearSTEFunc,
+    compute_aux_load_balancing_loss,
+    TernaryLinearSTEFuncV3, TernaryLinearSTEV3,
+    EVONTernaryMoERouter, EVONTernaryMoERouterV3,
+    TernaryMoEBlock, TernaryMoEBlockV3,
+    MiniMaxTernaryBlock, MiniMaxTernaryBlockV3,
+    master_parameters, master_parameters_v3,
 )
 from .export import sol8_provenance_seal, export_gguf_ternary, verify_sol8_seal, SOL8_HEADER
 from .collectors import (
     RunReport, StepSample, LiveMonitor, rail_snapshot, guardrail_snapshot,
     mps_allocated_gb, mps_driver_allocated_gb,
 )
+from .logging import RunLogger, default_log_dir
+from .sota_math import (
+    god_of_sun_pq_nt_gt_p, solar_horizon_n,
+    bfp64_kleene_bitplanes, spqt_base243_song_lookup,
+)
 from .benchmarks import run_all, BenchResult
+from .datasets import (
+    DEFAULT_SFT_DATASETS, SYNTHETIC_FALLBACK, load_sft_datasets,
+    V3_DATASET_CATEGORIES, V3_DATASET_MIXTURE,
+    generate_synthetic_cot_traces, generate_admissibility_traces,
+    load_v3_datasets,
+)
+from .orchestrator_client import (
+    EndpointHealth, test_unsloth_health, test_nvidia_nim_health,
+    test_amd_lab_health, test_orchestrator_endpoints, run_orchestrator_cli,
+)
 
 __all__ = [
     "DEVICE", "DTYPE", "MASTER", "pick_device", "probe_mps", "sanitize_env",
-    "LitanyWireFrameV2", "trits_to_byte", "byte_to_trits",
-    "pack_tensor_ternary", "unpack_tensor_ternary", "verify_all_trit_combos",
+    "LitanyWireFrameV2", "LitanyWireFrameV3",
+    "trits_to_byte", "byte_to_trits",
+    "pack_tensor_ternary", "unpack_tensor_ternary",
+    "verify_all_trit_combos", "verify_all_trit_combos_v3",
     "PQEngram", "MULTI_LANG_ENGRAMS", "engram_to_pq_packed",
     "cordic_so4_rotate_p_q", "cordic_rotate_full", "engram_rotation_score",
     "CORDIC_ATAN_TABLE",
-    "TernaryLinearSTE", "TernaryLinearSTEFunc", "EVONTernaryMoERouter",
-    "TernaryMoEBlock", "MiniMaxTernaryBlock", "master_parameters",
+    "TernaryLinearSTE", "TernaryLinearSTEFunc",
+    "compute_aux_load_balancing_loss",
+    "TernaryLinearSTEFuncV3", "TernaryLinearSTEV3",
+    "EVONTernaryMoERouter", "EVONTernaryMoERouterV3",
+    "TernaryMoEBlock", "TernaryMoEBlockV3",
+    "MiniMaxTernaryBlock", "MiniMaxTernaryBlockV3",
+    "master_parameters", "master_parameters_v3",
     "sol8_provenance_seal", "export_gguf_ternary", "verify_sol8_seal", "SOL8_HEADER",
     "RunReport", "StepSample", "LiveMonitor", "rail_snapshot", "guardrail_snapshot",
     "mps_allocated_gb", "mps_driver_allocated_gb",
+    "RunLogger", "default_log_dir",
+    "god_of_sun_pq_nt_gt_p", "solar_horizon_n",
+    "bfp64_kleene_bitplanes", "spqt_base243_song_lookup",
     "run_all", "BenchResult",
+    "DEFAULT_SFT_DATASETS", "SYNTHETIC_FALLBACK", "load_sft_datasets",
+    "V3_DATASET_CATEGORIES", "V3_DATASET_MIXTURE",
+    "generate_synthetic_cot_traces", "generate_admissibility_traces",
+    "load_v3_datasets",
+    "EndpointHealth", "test_unsloth_health", "test_nvidia_nim_health",
+    "test_amd_lab_health", "test_orchestrator_endpoints", "run_orchestrator_cli",
 ]

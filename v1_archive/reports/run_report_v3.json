@@ -1,0 +1,70 @@
+{
+  "device": "mps",
+  "dtype": "torch.float32",
+  "total_steps": 5,
+  "final_loss": 1.0477268695831299,
+  "elapsed_sec": 33.148808002471924,
+  "peak_mps_alloc_gb": 0.9844985008239746,
+  "peak_mps_driver_gb": 7.5741424560546875,
+  "rail_parity_pass": true,
+  "adm_aborts": 0,
+  "steps": [
+    {
+      "step": 1,
+      "loss": 1.0479769706726074,
+      "lr": 0.0004522542485937369,
+      "sec_per_step": 11.041033267974854,
+      "mps_alloc_gb": 0.9844985008239746,
+      "mps_driver_gb": 6.3846893310546875,
+      "rail_ok": true,
+      "adm_ok": true,
+      "timestamp": 1797047258.521483
+    },
+    {
+      "step": 2,
+      "loss": 1.0479483604431152,
+      "lr": 0.00032725424859373687,
+      "sec_per_step": 8.017295837402344,
+      "mps_alloc_gb": 0.9844985008239746,
+      "mps_driver_gb": 6.5702362060546875,
+      "rail_ok": true,
+      "adm_ok": true,
+      "timestamp": 1797047266.5400698
+    },
+    {
+      "step": 3,
+      "loss": 1.0478862524032593,
+      "lr": 0.00017274575140626317,
+      "sec_per_step": 4.582298994064331,
+      "mps_alloc_gb": 0.9844985008239746,
+      "mps_driver_gb": 7.5741424560546875,
+      "rail_ok": true,
+      "adm_ok": true,
+      "timestamp": 1797047271.122762
+    },
+    {
+      "step": 4,
+      "loss": 1.0477732419967651,
+      "lr": 4.7745751406263163e-05,
+      "sec_per_step": 4.337990999221802,
+      "mps_alloc_gb": 0.9844985008239746,
+      "mps_driver_gb": 7.5409393310546875,
+      "rail_ok": true,
+      "adm_ok": true,
+      "timestamp": 1797047275.4611561
+    },
+    {
+      "step": 5,
+      "loss": 1.0477268695831299,
+      "lr": 0.0,
+      "sec_per_step": 4.552978038787842,
+      "mps_alloc_gb": 0.9844985008239746,
+      "mps_driver_gb": 7.5428924560546875,
+      "rail_ok": true,
+      "adm_ok": true,
+      "timestamp": 1797047280.0145159
+    }
+  ],
+  "gguf_seal_valid": true,
+  "gguf_sha256": "b68fc80fb5195291"
+}
