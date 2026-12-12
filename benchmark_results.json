@@ -1,0 +1,76 @@
+{
+  "device": "mps",
+  "dtype": "torch.float32",
+  "mps_heap_limit_gb": 36.0,
+  "results": [
+    {
+      "name": "rail_parity_all_combos_pass",
+      "value": 1.0,
+      "unit": "bool",
+      "meta": {
+        "combos": 243
+      }
+    },
+    {
+      "name": "rail_verify_ms",
+      "value": 0.3428329946473241,
+      "unit": "ms",
+      "meta": {}
+    },
+    {
+      "name": "cordic_so4_rotate_us_per_engram",
+      "value": 17033.25320823933,
+      "unit": "us",
+      "meta": {
+        "engrams": 8,
+        "stages": 18,
+        "total_rotations": 4000
+      }
+    },
+    {
+      "name": "ternary_linear_fwd_bwd_ms",
+      "value": 137.13823329890147,
+      "unit": "ms",
+      "meta": {
+        "d_model": 4096,
+        "iters": 20
+      }
+    },
+    {
+      "name": "mps_alloc_gb",
+      "value": 0.3906254768371582,
+      "unit": "GB",
+      "meta": {
+        "device": "mps"
+      }
+    },
+    {
+      "name": "mps_driver_gb",
+      "value": 2.0084381103515625,
+      "unit": "GB",
+      "meta": {
+        "device": "mps"
+      }
+    },
+    {
+      "name": "block_fwd_bwd_ms",
+      "value": 4428.365708398633,
+      "unit": "ms",
+      "meta": {
+        "d_model": 4096,
+        "seq": 4096,
+        "batch": 2,
+        "num_experts": 8
+      }
+    },
+    {
+      "name": "peak_mps_driver_gb",
+      "value": 10.574142456054688,
+      "unit": "GB",
+      "meta": {
+        "limit_gb": 36.0,
+        "within_limit": true
+      }
+    }
+  ]
+}
