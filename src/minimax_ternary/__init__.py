@@ -71,3 +71,24 @@ __all__ = [
     "EndpointHealth", "test_unsloth_health", "test_nvidia_nim_health",
     "test_amd_lab_health", "test_orchestrator_endpoints", "run_orchestrator_cli",
 ]
+
+# v4 (MiniMax Ternary v4 — pqtSIM + UDT Audit Sentinel on RTX 2060)
+from .v4_client import V4OmenClient, V4FrameResult, OMEN_HOST, OMEN_PORT, OMEN_USER, PQT_DAEMON_PORT, SOL8_MAGIC, SOL8_GATE
+from .udt_sentinel_ctypes import (
+    udt_rail_t, udt_frame_t,
+    udt_audit_frame, udt_sol8_seal, udt_admit_frame,
+    udt_cap_grant, udt_cap_revoke, udt_wasm_ready, udt_wasm_not_ready,
+    UDT_TRAP_NONE, UDT_TRAP_RAIL_COLLISION, UDT_TRAP_SEU_DETECT,
+    UDT_TRAP_MEM_CORRUPT, UDT_TRAP_ADM_FAIL, UDT_TRAP_GATE_INVALID,
+)
+
+__all__ += [
+    "V4OmenClient", "V4FrameResult",
+    "OMEN_HOST", "OMEN_PORT", "OMEN_USER", "PQT_DAEMON_PORT",
+    "SOL8_MAGIC", "SOL8_GATE",
+    "udt_rail_t", "udt_frame_t",
+    "udt_audit_frame", "udt_sol8_seal", "udt_admit_frame",
+    "udt_cap_grant", "udt_cap_revoke", "udt_wasm_ready", "udt_wasm_not_ready",
+    "UDT_TRAP_NONE", "UDT_TRAP_RAIL_COLLISION", "UDT_TRAP_SEU_DETECT",
+    "UDT_TRAP_MEM_CORRUPT", "UDT_TRAP_ADM_FAIL", "UDT_TRAP_GATE_INVALID",
+]
