@@ -1,0 +1,6 @@
+# Build artifacts
+evon_wasm_harness
+evon_wasm_harness.js
+evon_wasm_harness.wasm
+*.o
+*.a
