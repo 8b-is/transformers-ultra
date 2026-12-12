@@ -1,0 +1,32 @@
+[project]
+name = "minimax-ternary"
+version = "0.1.0"
+description = "MiniMax GGUF 1.58-bit Ternary MoE QAT & Weight-Programming (M1 64GB UMA)"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.4.0",
+    "unsloth>=2026.12.0",
+    "transformers>=4.46.0",
+    "peft>=0.12.0",
+    "trl>=0.11.0",
+    "rich>=13.0.0",
+    "psutil>=5.9.0",
+    "datasets>=2.18.0",
+    "numpy>=1.26.0",
+]
+
+[project.scripts]
+minimax-train = "minimax_ternary.train:main"
+minimax-collect = "minimax_ternary.collectors:main"
+minimax-benchmark = "minimax_ternary.benchmarks:main"
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "black>=24.0.0",
+    "ruff>=0.8.0",
+]
