@@ -1,4 +1,5 @@
-"""HuggingFace dataset loading for SFT/QAT.
+"""
+HuggingFace dataset loading for SFT/QAT.
 
 Loads relevant instruction/response datasets with a synthetic fallback
 when the network or HF Hub is unavailable. Each sample is a dict with
@@ -16,6 +17,7 @@ class TimeoutError(Exception):
 
 def _timeout_handler(signum, frame):
     raise TimeoutError("dataset load timed out")
+
 
 # Default relevant SFT datasets (instruction-tuning friendly)
 DEFAULT_SFT_DATASETS: List[str] = [
@@ -222,8 +224,8 @@ def generate_synthetic_cot_traces(num_traces: int = 3750) -> List[Dict[str, str]
             f"then verify P(1-Q) - Q*n*t > 0."
         )
         output = (
-            f"Step 1: Given (p,q)=({p},{q}), t={t}.\\n"
-            f"Step 2: Compute solar horizon n_sun = floor({p}*({q}-1)/{q}) + 1 = {n}.\\n"
+            f"Step 1: Given (p,q)=({p},{q}), t={t}.\n"
+            f"Step 2: Compute solar horizon n_sun = floor({p}*({q}-1)/{q}) + 1 = {n}.\n"
             f"Step 3: Evaluate P(1-Q) - Q*n*t = {p}*(1-{q}) - {q}*{n}*{t}.\\n"
             f"Step 4: {p}*(1-{q}) = {p*(1-q)}.\\n"
             f"Step 5: {q}*{n}*{t} = {q*n*t}.\\n"

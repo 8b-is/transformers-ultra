@@ -1,4 +1,5 @@
-"""Benchmarks: ternary forward/backward timing, memory high-watermark,
+"""
+Benchmarks: ternary forward/backward timing, memory high-watermark,
 rail parity, and CORDIC rotation — outputs JSON for blog post.
 
 All benchmarks print progress to stdout so it is never ambiguous whether the
@@ -24,7 +25,7 @@ from .quant import LitanyWireFrameV2, verify_all_trit_combos
 from .collectors import mps_allocated_gb, mps_driver_allocated_gb
 
 
-@dataclass
+@dataclass(frozen=True)
 class BenchResult:
     name: str
     value: float

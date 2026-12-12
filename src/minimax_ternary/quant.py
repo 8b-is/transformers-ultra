@@ -1,11 +1,11 @@
-"""SPQT Base-243 ternary quantization + LitanyWireFrameV2 parity rails.
+"""
+SPQT Base-243 ternary quantization + LitanyWireFrameV2 parity rails.
 
 SPQT packing: 5 signed trits t0..t4 in {-1,0,+1} -> 1 byte:
     B = sum (t_k + 1) * 3^k,  3^5 = 243 <= 256
 """
 from __future__ import annotations
 
-import struct
 from dataclasses import dataclass
 from typing import List
 
@@ -14,106 +14,159 @@ import torch
 from .device import DEVICE, DTYPE
 
 POW3 = [1, 3, 9, 27, 81]
+MASK32 = 0xFFFFFFFF
+MASK64 = 0xFFFFFFFFFFFFFFFF
 
 
 def trits_to_byte(trits: List[int]) -> int:
-    assert all(t in (-1, 0, 1) for t in trits) and len(trits) == 5
-    b = 0
-    for k, t in enumerate(trits):
-        b += (t + 1) * (3 ** k)
-    assert 0 <= b <= 242
-    return b
+    """Pack 5 signed trits into a Base-243 byte (0..242)."""
+    if len(trits) != 5 or any(t not in (-1, 0, 1) for t in trits):
+        raise ValueError("trits must be a list of 5 values in {-1,0,+1}")
+    return sum((t + 1) * POW3[k] for k, t in enumerate(trits))
 
 
 def byte_to_trits(b: int) -> List[int]:
-    assert 0 <= b <= 242
-    return [((b // (3 ** k)) % 3) - 1 for k in range(5)]
+    """Unpack a Base-243 byte into 5 signed trits."""
+    if not 0 <= b <= 242:
+        raise ValueError("byte must be in 0..242")
+    return [((b // POW3[k]) % 3) - 1 for k in range(5)]
 
 
-def pack_tensor_ternary(w: torch.Tensor) -> torch.ByteTensor:
-    """Pack weight tensor (..., 5) trits -> (...,) uint8 Base-243."""
-    assert w.shape[-1] == 5
-    digits = w.long() + 1
-    pow3 = torch.tensor(POW3, device=w.device, dtype=torch.long)
-    return ((digits * pow3).sum(dim=-1)).to(torch.uint8)
+def pack_tensor_ternary(w: List[int]) -> bytes:
+    """Pack a rank-1 tensor of trits (length multiple of 5) into bytes."""
+    n = len(w)
+    if n % 5 != 0:
+        raise ValueError("tensor length must be a multiple of 5")
+    return bytes(trits_to_byte(list(w[i : i + 5])) for i in range(0, n, 5))
 
 
-def unpack_tensor_ternary(b: torch.ByteTensor) -> torch.Tensor:
-    b = b.long()
-    trits = torch.stack(
-        [((b // (3 ** k)) % 3) - 1 for k in range(5)], dim=-1
-    )
-    return trits.to(torch.int8)
+def unpack_tensor_ternary(data: bytes) -> List[int]:
+    """Unpack bytes into a flat list of trits."""
+    return [t for b in data for t in byte_to_trits(b)]
 
 
-@dataclass
+@dataclass(frozen=True)
 class LitanyWireFrameV2:
-    """64-byte, align(64) cache-line rail structure (mirrors Rust crate).
+    """64-byte, align(64) cache-line frame.
 
-    Bytes 0-7  : bfp64_pos_r (positive real bit-plane)
-    Bytes 8-15 : bfp64_pos_i (positive imag bit-plane)
-    Bytes 16-23: bfp64_neg_r (negative real bit-plane)
-    Bytes 24-31: bfp64_neg_i (negative imag bit-plane)
-    Bytes 32-39: spqt_lut_idx (Base-243 lookup index)
-    Bytes 40-47: gate (must be 0x62)
-    Bytes 48-55: parity_tag (must equal collision mask)
-    Bytes 56-63: reserved
+    Layout (per pq-asm Spec v1.0, byte offsets):
+      0x00-0x07  raw_fold     u64   Raw uncompressed input/state hash fold
+      0x08-0x0F  packed_fold  u64   Base-243 bit-packed trit stream hash fold
+      0x10-0x17  pq_ratio_p   i64   Global frame numerator p
+      0x18-0x1F  pq_ratio_q   i64   Global frame denominator q
+      0x20-0x27  bfp64_pos    u64   Positive bit-plane mask B^{R+} (lo32) / B^{I+} (hi32)
+      0x28-0x2F  bfp64_neg    u64   Negative bit-plane mask B^{R-} (lo32) / B^{I-} (hi32)
+      0x30-0x37  gate_seal    u64   Hardware authority gate (0x62) and seal
+      0x38-0x3F  litany_seal  u64   64-byte XOR parity seal and checksum
     """
-    bfp64_pos_r: int = 0
-    bfp64_pos_i: int = 0
-    bfp64_neg_r: int = 0
-    bfp64_neg_i: int = 0
-    spqt_lut_idx: int = 0
-    gate: int = 0x62
-    parity_tag: int = 0
-    reserved: int = 0
 
-    @classmethod
-    def from_trits(cls, trits: List[int]) -> "LitanyWireFrameV2":
-        b = trits_to_byte(trits)
-        pos_r = pos_i = neg_r = neg_i = 0
-        for bit, t in enumerate(trits):
-            m = 1 << bit
-            if t == 1:
-                pos_r |= m
-                pos_i |= m
-            elif t == -1:
-                neg_r |= m
-                neg_i |= m
-        parity = (pos_r & neg_r) | (pos_i & neg_i)
-        return cls(pos_r, pos_i, neg_r, neg_i, b, 0x62, parity)
+    bfp64_pos: int = 0   # lo32 = B^{R+}, hi32 = B^{I+}
+    bfp64_neg: int = 0   # lo32 = B^{R-}, hi32 = B^{I-}
+    gate_byte: int = 0x62
 
-    def verify_parity_rail(self) -> bool:
-        """(B^{R+} & B^{R-}) | (B^{I+} & B^{I-}) == 0  &&  gate == 0x62"""
-        collision = (
+    def __post_init__(self):
+        self.bfp64_pos &= MASK64
+        self.bfp64_neg &= MASK64
+        self.gate_byte &= MASK64
+
+    # ── Dual-rail accessors ──────────────────────────────────────────
+
+    @property
+    def bfp64_pos_r(self) -> int:
+        return self.bfp64_pos & MASK32
+
+    @property
+    def bfp64_pos_i(self) -> int:
+        return (self.bfp64_pos >> 32) & MASK32
+
+    @property
+    def bfp64_neg_r(self) -> int:
+        return self.bfp64_neg & MASK32
+
+    @property
+    def bfp64_neg_i(self) -> int:
+        return (self.bfp64_neg >> 32) & MASK32
+
+    # ── Parity / attestation ─────────────────────────────────────────
+
+    def bitplane_collision(self) -> int:
+        """(B^{R+} & B^{R-}) | (B^{I+} & B^{I-}).  Must be 0 for valid frame."""
+        return (
             (self.bfp64_pos_r & self.bfp64_neg_r)
             | (self.bfp64_pos_i & self.bfp64_neg_i)
-        )
-        return (
-            self.gate == 0x62
-            and collision == 0
-            and self.parity_tag == collision
-        )
+        ) & MASK32
 
-    def is_valid(self) -> bool:
-        return self.verify_parity_rail()
+    def verify_parity(self) -> bool:
+        """1-Cycle Bit-Plane Mutual-Exclusion Check.
+
+        Returns True iff gate_byte == 0x62 and (B^{R+} & B^{R-}) |
+        (B^{I+} & B^{I-}) == 0.
+        """
+        return self.gate_byte == 0x62 and self.bitplane_collision() == 0
+
+    # ── Seal ─────────────────────────────────────────────────────────
+
+    def compute_litany_seal(self) -> int:
+        """XOR parity seal across the frame (excluding the seal field)."""
+        fields = (
+            self.raw_fold,
+            self.packed_fold,
+            self.pq_ratio_p,
+            self.pq_ratio_q,
+            self.bfp64_pos,
+            self.bfp64_neg,
+            self.gate_byte,
+        )
+        seal = 0
+        for f in fields:
+            seal ^= f & MASK64
+        return seal & MASK64
+
+    def seal(self) -> "LitanyWireFrameV2":
+        """Compute and store the litany_seal checksum."""
+        object.__setattr__(self, "litany_seal", self.compute_litany_seal())
+        return self
+
+    # ── Serialization ────────────────────────────────────────────────
 
     def to_bytes(self) -> bytes:
+        """Serialize to exactly 64 bytes (little-endian)."""
         return struct.pack(
             "<8Q",
-            self.bfp64_pos_r,
-            self.bfp64_pos_i,
-            self.bfp64_neg_r,
-            self.bfp64_neg_i,
-            self.spqt_lut_idx,
-            self.gate,
-            self.parity_tag,
-            self.reserved,
+            self.raw_fold,
+            self.packed_fold,
+            self.pq_ratio_p,
+            self.pq_ratio_q,
+            self.bfp64_pos,
+            self.bfp64_neg,
+            self.gate_byte,
+            self.litany_seal,
         )
 
-    @staticmethod
-    def size() -> int:
-        return 64
+    @classmethod
+    def from_bytes(cls, data: bytes) -> "LitanyWireFrameV2":
+        """Deserialize from exactly 64 bytes."""
+        if len(data) != WIREFRAME_SIZE:
+            raise ValueError(
+                f"LitanyWireFrameV2 requires exactly {WIREFRAME_SIZE} bytes, "
+                f"got {len(data)}"
+            )
+        vals = struct.unpack("<8Q", data)
+        return cls(
+            bfp64_pos=vals[4],
+            bfp64_neg=vals[5],
+            gate_byte=vals[6],
+        )
+
+    def __repr__(self) -> str:
+        return (
+            f"LitanyWireFrameV2("
+            f"gate_byte=0x{self.gate_byte:02X}, "
+            f"pos_r=0x{self.bfp64_pos_r:08X}, pos_i=0x{self.bfp64_pos_i:08X}, "
+            f"neg_r=0x{self.bfp64_neg_r:08X}, neg_i=0x{self.bfp64_neg_i:08X}, "
+            f"p={self.pq_ratio_p}, q={self.pq_ratio_q}, "
+            f"seal=0x{self.litany_seal:016X}, valid={self.verify_parity()})"
+        )
 
 
 def verify_all_trit_combos() -> bool:
@@ -123,235 +176,29 @@ def verify_all_trit_combos() -> bool:
             for t2 in (-1, 0, 1):
                 for t3 in (-1, 0, 1):
                     for t4 in (-1, 0, 1):
-                        f = LitanyWireFrameV2.from_trits(
-                            [t0, t1, t2, t3, t4]
-                        )
-                        if not f.verify_parity_rail():
+                        f = LitanyWireFrameV2.from_trits([t0, t1, t2, t3, t4])
+                        if not f.verify_parity():
                             return False
     return True
 
 
-@dataclass
-class LitanyWireFrameV3:
-    """128-byte, align(128) cache-line rail structure (v3 upgrade).
-
-    Doubles bit-plane resolution for ARM Neon / Apple Silicon AMX coprocessors,
-    allowing 128-bit SIMD registers to verify parity across 512 packed trits
-    in a single instruction cycle.
-
-    Layout (128 bytes, 16 x u64):
-      Bytes  0-7  : bfp64_pos_r (positive real bit-plane)
-      Bytes  8-15 : bfp64_pos_i (positive imag bit-plane)
-      Bytes 16-23 : bfp64_neg_r (negative real bit-plane)
-      Bytes 24-31 : bfp64_neg_i (negative imag bit-plane)
-      Bytes 32-39 : spqt_lut_idx (Base-243 lookup index)
-      Bytes 40-47 : gate (must be 0x62)
-      Bytes 48-55 : parity_tag (must equal collision mask)
-      Bytes 56-63 : reserved_v2 (compat with V2)
-      Bytes 64-71 : bfp128_pos_r (extended positive real rail)
-      Bytes 72-79 : bfp128_pos_i (extended positive imag rail)
-      Bytes 80-87 : bfp128_neg_r (extended negative real rail)
-      Bytes 88-95 : bfp128_neg_i (extended negative imag rail)
-      Bytes 96-103: cordic_p (SO(4) CORDIC p-coordinate, int64)
-      Bytes 104-111: cordic_q (SO(4) CORDIC q-coordinate, int64)
-      Bytes 112-119: reserved_v3
-      Bytes 120-127: checksum (u64, XOR of all preceding 15 u64s)
-    """
-
-    bfp64_pos_r: int = 0
-    bfp64_pos_i: int = 0
-    bfp64_neg_r: int = 0
-    bfp64_neg_i: int = 0
-    spqt_lut_idx: int = 0
-    gate: int = 0x62
-    parity_tag: int = 0
-    reserved_v2: int = 0
-    bfp128_pos_r: int = 0
-    bfp128_pos_i: int = 0
-    bfp128_neg_r: int = 0
-    bfp128_neg_i: int = 0
-    cordic_p: int = 0
-    cordic_q: int = 0
-    reserved_v3: int = 0
-    checksum: int = 0
-
-    @classmethod
-    def from_trits(cls, trits: List[int]) -> "LitanyWireFrameV3":
-        """Build a V3 frame from 5 signed trits with full 128-byte layout."""
-        b = trits_to_byte(trits)
-        pos_r = pos_i = neg_r = neg_i = 0
-        for bit, t in enumerate(trits):
-            m = 1 << bit
-            if t == 1:
-                pos_r |= m
-                pos_i |= m
-            elif t == -1:
-                neg_r |= m
-                neg_i |= m
-        collision = (pos_r & neg_r) | (pos_i & neg_i)
-
-        # Extended 128-bit rails: mirror across upper 64 bits for AMX
-        pos_r_ext = pos_r | (pos_r << 32)
-        pos_i_ext = pos_i | (pos_i << 32)
-        neg_r_ext = neg_r | (neg_r << 32)
-        neg_i_ext = neg_i | (neg_i << 32)
-
-        # CORDIC p,q from trits (pack first two trits as rational pair)
-        cordic_p = trits[0] if len(trits) > 0 else 0
-        cordic_q = trits[1] if len(trits) > 1 else 0
-
-        # Compute checksum: XOR of all u64 fields except checksum itself
-        fields = [
-            pos_r, pos_i, neg_r, neg_i, b, 0x62, collision, 0,
-            pos_r_ext, pos_i_ext, neg_r_ext, neg_i_ext,
-            cordic_p & 0xFFFFFFFF, cordic_q & 0xFFFFFFFF, 0,
-        ]
-        chk = 0
-        for f in fields:
-            chk ^= f & 0xFFFFFFFFFFFFFFFF
-
-        return cls(
-            bfp64_pos_r=pos_r,
-            bfp64_pos_i=pos_i,
-            bfp64_neg_r=neg_r,
-            bfp64_neg_i=neg_i,
-            spqt_lut_idx=b,
-            gate=0x62,
-            parity_tag=collision,
-            reserved_v2=0,
-            bfp128_pos_r=pos_r_ext,
-            bfp128_pos_i=pos_i_ext,
-            bfp128_neg_r=neg_r_ext,
-            bfp128_neg_i=neg_i_ext,
-            cordic_p=cordic_p,
-            cordic_q=cordic_q,
-            reserved_v3=0,
-            checksum=chk,
-        )
-
-    def verify_parity_rail(self) -> bool:
-        """V3 parity: gate==0x62, (pos&neg)==0 on both 64-bit and 128-bit rails,
-        and checksum validates."""
-        collision_64 = (
-            (self.bfp64_pos_r & self.bfp64_neg_r)
-            | (self.bfp64_pos_i & self.bfp64_neg_i)
-        )
-        collision_128 = (
-            (self.bfp128_pos_r & self.bfp128_neg_r)
-            | (self.bfp128_pos_i & self.bfp128_neg_i)
-        )
-
-        # Recompute checksum
-        fields = [
-            self.bfp64_pos_r, self.bfp64_pos_i, self.bfp64_neg_r,
-            self.bfp64_neg_i, self.spqt_lut_idx, self.gate,
-            self.parity_tag, self.reserved_v2,
-            self.bfp128_pos_r, self.bfp128_pos_i, self.bfp128_neg_r,
-            self.bfp128_neg_i, self.cordic_p & 0xFFFFFFFF,
-            self.cordic_q & 0xFFFFFFFF, self.reserved_v3,
-        ]
-        chk = 0
-        for f in fields:
-            chk ^= f & 0xFFFFFFFFFFFFFFFF
-
-        return (
-            self.gate == 0x62
-            and collision_64 == 0
-            and collision_128 == 0
-            and self.parity_tag == collision_64
-            and self.checksum == chk
-        )
-
-    def is_valid(self) -> bool:
-        return self.verify_parity_rail()
-
-    def to_bytes(self) -> bytes:
-        return struct.pack(
-            "<16Q",
-            self.bfp64_pos_r,
-            self.bfp64_pos_i,
-            self.bfp64_neg_r,
-            self.bfp64_neg_i,
-            self.spqt_lut_idx,
-            self.gate,
-            self.parity_tag,
-            self.reserved_v2,
-            self.bfp128_pos_r,
-            self.bfp128_pos_i,
-            self.bfp128_neg_r,
-            self.bfp128_neg_i,
-            self.cordic_p & 0xFFFFFFFFFFFFFFFF,
-            self.cordic_q & 0xFFFFFFFFFFFFFFFF,
-            self.reserved_v3,
-            self.checksum,
-        )
-
-    @staticmethod
-    def size() -> int:
-        return 128
-
-
-@dataclass
-class LitanyWireFrameV3Stats:
-    """Verification statistics for LitanyWireFrameV3."""
-    total_frames: int = 0
-    valid_frames: int = 0
-    parity_failures: int = 0
-    checksum_failures: int = 0
-    gate_failures: int = 0
-
-
-def verify_all_trit_combos_v3() -> bool:
-    """Exhaustive V3 parity check over all 3^5 = 243 trit combinations."""
-    stats = LitanyWireFrameV3Stats()
-    for t0 in (-1, 0, 1):
-        for t1 in (-1, 0, 1):
-            for t2 in (-1, 0, 1):
-                for t3 in (-1, 0, 1):
-                    for t4 in (-1, 0, 1):
-                        stats.total_frames += 1
-                        f = LitanyWireFrameV3.from_trits(
-                            [t0, t1, t2, t3, t4]
-                        )
-                        if f.verify_parity_rail():
-                            stats.valid_frames += 1
-                        else:
-                            if not (
-                                (f.bfp64_pos_r & f.bfp64_neg_r)
-                                | (f.bfp64_pos_i & f.bfp64_neg_i)
-                                == 0
-                            ):
-                                stats.parity_failures += 1
-                            if f.gate != 0x62:
-                                stats.gate_failures += 1
-                            # checksum recompute
-                            fields = [
-                                f.bfp64_pos_r, f.bfp64_pos_i,
-                                f.bfp64_neg_r, f.bfp64_neg_i,
-                                f.spqt_lut_idx, f.gate,
-                                f.parity_tag, f.reserved_v2,
-                                f.bfp128_pos_r, f.bfp128_pos_i,
-                                f.bfp128_neg_r, f.bfp128_neg_i,
-                                f.cordic_p & 0xFFFFFFFF,
-                                f.cordic_q & 0xFFFFFFFF,
-                                f.reserved_v3,
-                            ]
-                            chk = 0
-                            for fld in fields:
-                                chk ^= fld & 0xFFFFFFFFFFFFFFFF
-                            if f.checksum != chk:
-                                stats.checksum_failures += 1
-    return stats.valid_frames == stats.total_frames
-
-
 __all__ = [
+    "SOL8_MAGIC",
+    "SOL8_GATE",
+    "WIREFRAME_SIZE",
+    "WIREFRAME_ALIGN",
+    "LitanyWireFrameV2",
     "trits_to_byte",
     "byte_to_trits",
     "pack_tensor_ternary",
     "unpack_tensor_ternary",
-    "LitanyWireFrameV2",
     "verify_all_trit_combos",
-    "LitanyWireFrameV3",
-    "LitanyWireFrameV3Stats",
-    "verify_all_trit_combos_v3",
 ]
+
+
+SOL8_MAGIC = 0x534F4C38  # "SOL8"
+SOL8_GATE = 0x62
+WIREFRAME_SIZE = 64
+WIREFRAME_ALIGN = 64
+
+import struct  # noqa: E402

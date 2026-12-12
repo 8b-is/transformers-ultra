@@ -35,7 +35,7 @@ try:
         OP_SLEEP_DREAM,
     )
 except ImportError:
-    # When run as a script directory
+    # When run as standalone directory
     from wireframe import (
         LitanyWireFrameV2, SOL8_MAGIC, SOL8_GATE,
         WIREFRAME_SIZE, WIREFRAME_ALIGN,

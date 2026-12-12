@@ -33,7 +33,7 @@ def mps_driver_allocated_gb() -> float:
     return 0.0
 
 
-@dataclass
+@dataclass(frozen=True)
 class StepSample:
     step: int
     loss: float
@@ -46,7 +46,7 @@ class StepSample:
     timestamp: float = field(default_factory=time.time)
 
 
-@dataclass
+@dataclass(frozen=True)
 class RunReport:
     device: str
     dtype: str
@@ -114,12 +114,11 @@ class LiveMonitor:
             f"peak_mem {self.mem_peak_gb:.1f} GB | rail {rail} | adm {adm} | "
             f"{self.sec_per_step:.3f}s/step"
         )
-        import sys
         sys.stdout.write(line + ("\n" if final else ""))
         sys.stdout.flush()
 
     def _loop(self):
-        import threading, time
+        import time
         while not self._stop:
             self._render()
             time.sleep(self.refresh_interval)
@@ -134,7 +133,7 @@ def rail_snapshot() -> Dict:
         "all_243_combos_pass": all_ok,
         "sample_spqt_idx": sample.spqt_lut_idx,
         "sample_gate": hex(sample.gate),
-        "sample_valid": sample.verify_parity_rail(),
+        "sample_valid": sample.verify_parity(),
         "frame_size_bytes": LitanyWireFrameV2.size(),
     }
 
@@ -159,3 +158,4 @@ __all__ = [
     "rail_snapshot",
     "guardrail_snapshot",
 ]
+

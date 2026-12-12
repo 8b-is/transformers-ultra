@@ -168,12 +168,12 @@ fn deploy_cuda_kernel(sess: &Session, args: &Args) -> Result<(), Box<dyn std::er
 
     // Write via base64-encoded heredoc in small chunks
     let mut cmd = String::new();
-    for (i, chunk) in encoded.as_bytes().chunks(1000).enumerate() {
+    for (i, chunk) in encoded.as_bytes().chunks(500).enumerate() {
         let chunk_str = std::str::from_utf8(chunk).unwrap_or("");
         if i == 0 {
-            cmd.push_str(&format!("echo '{}' | base64 -d > {}", chunk, remote_path(&args, CUDA_FILE_NAME)));
+            cmd.push_str(&format!("echo '{}' | base64 -d > {}", chunk_str, remote_path(&args, CUDA_FILE_NAME)));
         } else {
-            cmd.push_str(&format!(" && echo '{}' | base64 -d >> {}", chunk, remote_path(&args, CUDA_FILE_NAME)));
+            cmd.push_str(&format!(" && echo '{}' | base64 -d >> {}", chunk_str, remote_path(&args, CUDA_FILE_NAME)));
         }
     }
 
