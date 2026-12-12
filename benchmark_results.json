@@ -13,13 +13,13 @@
     },
     {
       "name": "rail_verify_ms",
-      "value": 0.3428329946473241,
+      "value": 0.3642500378191471,
       "unit": "ms",
       "meta": {}
     },
     {
       "name": "cordic_so4_rotate_us_per_engram",
-      "value": 17033.25320823933,
+      "value": 16175.004906253887,
       "unit": "us",
       "meta": {
         "engrams": 8,
@@ -29,7 +29,7 @@
     },
     {
       "name": "ternary_linear_fwd_bwd_ms",
-      "value": 137.13823329890147,
+      "value": 169.97530835215002,
       "unit": "ms",
       "meta": {
         "d_model": 4096,
@@ -54,7 +54,7 @@
     },
     {
       "name": "block_fwd_bwd_ms",
-      "value": 4428.365708398633,
+      "value": 3776.803916809149,
       "unit": "ms",
       "meta": {
         "d_model": 4096,
@@ -65,7 +65,7 @@
     },
     {
       "name": "peak_mps_driver_gb",
-      "value": 10.574142456054688,
+      "value": 10.662033081054688,
       "unit": "GB",
       "meta": {
         "limit_gb": 36.0,

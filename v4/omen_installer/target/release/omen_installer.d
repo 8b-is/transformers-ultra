@@ -1,0 +1,1 @@
+/Users/peterlodri/.unsloth/studio/sandbox/__LOCALID_XXxhLFU/unsloth_minimax/minimax-ternary/v4/omen_installer/./target/release/omen_installer: /Users/peterlodri/.unsloth/studio/sandbox/__LOCALID_XXxhLFU/unsloth_minimax/minimax-ternary/v4/omen_installer/src/main.rs
